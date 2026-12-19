@@ -40,7 +40,7 @@ static Phases moon_calculate_phase(time_t now) {
     double days_since_ref_new_moon = 0;
     double phase =  0;
 
-    days_since_ref_new_moon = (difftime(now, (time_t)REF_NEW_MOON) / DAY_IN_SEC);
+    days_since_ref_new_moon = (TIME_DIFF(now, (time_t)REF_NEW_MOON) / DAY_IN_SEC);
     phase = fmod(days_since_ref_new_moon, MOON_CYCLE_DAYS);
 
     if(phase < 0) phase += MOON_CYCLE_DAYS;
@@ -67,7 +67,7 @@ static Cycle moon_calculate_cycle(time_t now) {
     double days_since_ref_new_moon = 0;
     double position = 0;
 
-    days_since_ref_new_moon = (difftime(now, (time_t)REF_NEW_MOON) / DAY_IN_SEC);
+    days_since_ref_new_moon = (TIME_DIFF(now, (time_t)REF_NEW_MOON) / DAY_IN_SEC);
     position = fmod(days_since_ref_new_moon, MOON_CYCLE_DAYS);
     
     if(position < 0) position += MOON_CYCLE_DAYS;
@@ -87,7 +87,7 @@ static int moon_calculate_days_until_full(time_t now) {
     double position = 0;
     double half = 0;
 
-    days_since_ref_new_moon = (difftime(now, (time_t)REF_NEW_MOON) / DAY_IN_SEC);
+    days_since_ref_new_moon = (TIME_DIFF(now, (time_t)REF_NEW_MOON) / DAY_IN_SEC);
     position = fmod(days_since_ref_new_moon, MOON_CYCLE_DAYS);
 
     if(position < 0) position += MOON_CYCLE_DAYS;
@@ -108,7 +108,7 @@ static int moon_calculate_days_until_new(time_t now) {
     double days_since_ref_new_moon = 0;
     double position = 0;
 
-    days_since_ref_new_moon = (difftime(now, (time_t)REF_NEW_MOON) / DAY_IN_SEC);
+    days_since_ref_new_moon = (TIME_DIFF(now, (time_t)REF_NEW_MOON) / DAY_IN_SEC);
     position = fmod(days_since_ref_new_moon, MOON_CYCLE_DAYS);
 
     if(position < 0) position += MOON_CYCLE_DAYS;
@@ -142,8 +142,8 @@ void moon_destroy(Moon *moon) {
 
 /* Actualiza la información de la luna */
 Status moon_update(Moon *moon, time_t now) {
-    if(!moon) return ERROR;
-    if(now == (time_t)-1) return ERROR;
+    if(!moon) return ERR;
+    if(now == (time_t)-1) return ERR;
 
     moon->phase = moon_calculate_phase(now);
     moon->cycle = moon_calculate_cycle(now);
@@ -187,8 +187,8 @@ int moon_get_days_until_new(Moon *moon) {
 #ifdef DEBUG
 /* Imprime la información de la luna */
 void moon_print(Moon *moon) {
-    char phase[MAX_CHAR];
-    char cycle[MAX_CHAR];
+    char phase[MAX_CHAR] = "\0";
+    char cycle[MAX_CHAR] = "\0";
     
     if(moon->phase == UNKNOWN_PHASE) strcpy(phase, "UNKNOWN_PHASE");
     if(moon->phase == NEW) strcpy(phase, "NEW");

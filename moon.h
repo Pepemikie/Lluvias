@@ -11,6 +11,10 @@
 #ifndef MOON_H
 #define MOON_H
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 #include <stdio.h>
 #include <time.h>
 #include <math.h>
@@ -39,7 +43,7 @@ void moon_destroy(Moon *moon);
  * 
  * @param moon puntero a la estructura Moon
  * @param now hora en formato time_t
- * @return OK si sale bien, ERROR si algo sale mal
+ * @return OK si sale bien, ERR si algo sale mal
  */
 Status moon_update(Moon *moon, time_t now);
 
@@ -82,4 +86,9 @@ int moon_get_days_until_new(Moon *moon);
  */
 void moon_print(Moon *moon);
 #endif
+
+#ifdef __cplusplus
+}
+#endif
+
 #endif /* MOON_H */

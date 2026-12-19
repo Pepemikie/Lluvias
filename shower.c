@@ -17,7 +17,7 @@
 #include "types.h"
 #include "shower.h"
 
-#define MAX_SHOWERS 1000
+#define MAX_SHOWERS 50
 #define SHOWER_FILE "shower.dat"
 
 typedef struct { /* Estructura para almacenar información de cada lluvia de estrellas sin procesar */
@@ -39,6 +39,38 @@ struct _Shower { /* Estructura con la informacion que se pasará a otros modulos
     ShowerArray showers[MAX_SHOWERS];
     int num_showers;
     int next_index; /* Para futuro, poder ver las siguientes lluvias de estrellas */
+};
+
+static const char *SHOWER_DATA[] = {
+    "Perseidas#100#13#08#2026#03",
+    "Geminidas#120#14#12#2026#02",
+    "Cuadrantidas#110#03#01#2027#05",
+    "Eta Acuaridas#50#06#05#2027#05",
+    "Perseidas#100#13#08#2027#03",
+    "Orionidas#20#21#10#2027#05",
+    "Geminidas#120#14#12#2027#02",
+    "Cuadrantidas#110#03#01#2028#05",
+    "Liridas#18#22#04#2028#04",
+    "Eta Acuaridas#50#06#05#2028#05",
+    "Perseidas#100#12#08#2028#03",
+    "Orionidas#20#21#10#2028#05",
+    "Leonidas#15#17#11#2028#04",
+    "Geminidas#120#14#12#2028#02",
+    "Cuadrantidas#110#03#01#2029#05",
+    "Liridas#18#22#04#2029#04",
+    "Eta Acuaridas#50#06#05#2029#05",
+    "Perseidas#100#13#08#2029#03",
+    "Orionidas#20#21#10#2029#05",
+    "Leonidas#15#17#11#2029#04",
+    "Geminidas#120#14#12#2029#02",
+    "Cuadrantidas#110#03#01#2030#05",
+    "Liridas#18#22#04#2030#04",
+    "Eta Acuaridas#50#06#05#2030#05",
+    "Perseidas#100#13#08#2030#03",
+    "Orionidas#20#21#10#2030#05",
+    "Leonidas#15#17#11#2030#04",
+    "Geminidas#120#14#12#2030#02",
+    NULL
 };
 
 /* PRIVADAS */
@@ -131,39 +163,42 @@ static int days_between(struct tm *now, int day, int month, int year) { /* Calcu
     time_t t_now = mktime(now);
 
     if(t_event == ((time_t) - 1) || t_now == ((time_t) - 1)) return -1;
-    double diff = difftime(t_event, t_now);
+    double diff = TIME_DIFF(t_event, t_now);
 
     return (int)(diff / DAY_IN_SEC);
 }
 
 /*
-Cuadrántidas#110#03#01#2027#05
+Cuadrantidas#110#03#01#2027#05
 */
 
 /**
  * @brief Carga y lee los datos del fichero para guardarlos en el array interno de Shower
  * 
  * @param shower puntero a la estructura Shower
- * @return OK si sale bien, ERROR si algo sale mal 
+ * @return OK si sale bien, ERR si algo sale mal 
  */
 static Status shower_load_array(Shower *shower) { /* Carga los datos de las lluvias en el array */
-    FILE *f = NULL;
+    //FILE *f = NULL;
     char linea[128];
     ShowerArray *s = NULL;
     char *token;
 
-    if(!shower) return ERROR;
+    if(!shower) return ERR;
     
-    if(!(f = fopen(SHOWER_FILE, "r"))) return ERROR;
+    //if(!(f = fopen(SHOWER_FILE, "r"))) return ERR;
 
     shower->num_showers = 0;
 
-    while(fgets(linea, sizeof(linea), f) && shower->num_showers < MAX_SHOWERS) {
+    for(int i = 0; SHOWER_DATA[i] != NULL && shower->num_showers < MAX_SHOWERS; i++) {
+        strncpy(linea, SHOWER_DATA[i], sizeof(linea) - 1);
+        linea[sizeof(linea) - 1] = '\0';
+    //while(fgets(linea, sizeof(linea), f) && shower->num_showers < MAX_SHOWERS) {
         s = &shower->showers[shower->num_showers];
 
         token = strtok(linea, "#");
         if(!token) continue;
-        strncpy(s->name, token, MAX_CHAR - 1); /* Cuadrántidas */
+        strncpy(s->name, token, MAX_CHAR - 1); /* Cuadrantidas */
         s->name[MAX_CHAR - 1] = '\0';
 
         token = strtok(NULL, "#");
@@ -189,7 +224,7 @@ static Status shower_load_array(Shower *shower) { /* Carga los datos de las lluv
         shower->num_showers ++;
     }
 
-    fclose(f);
+    //fclose(f);
     return OK;
 }
 
@@ -198,7 +233,7 @@ static Status shower_load_array(Shower *shower) { /* Carga los datos de las lluv
  * 
  * @param shower puntero a la estructura Shower
  * @param now la fecha exacta
- * @return OK si sale bien, ERROR si algo sale mal 
+ * @return OK si sale bien, ERR si algo sale mal 
  */
 static Status shower_find_next(Shower *shower, struct tm now) { /* Encuentra la próxima lluvia y calcula sus datos */
     ShowerArray *prox = NULL; /* La lluvia mas proxima (auxiliar) */
@@ -207,7 +242,7 @@ static Status shower_find_next(Shower *shower, struct tm now) { /* Encuentra la 
     int days = -1;
     int i;
 
-    if(!shower || shower->num_showers <= 0) return ERROR;
+    if(!shower || shower->num_showers <= 0) return ERR;
 
     for(i = 0; i < shower->num_showers; i++) {
         days = days_between(&now, shower->showers[i].day, shower->showers[i].month, shower->showers[i].year);
@@ -221,7 +256,7 @@ static Status shower_find_next(Shower *shower, struct tm now) { /* Encuentra la 
         }
     }
 
-    if(prox_index == -1) return ERROR;  /* No hay mas lluvias de estrellas en el fichero */
+    if(prox_index == -1) return ERR;  /* No hay mas lluvias de estrellas en el fichero */
 
     prox = &shower->showers[prox_index];
     shower->next_index = prox_index;
@@ -267,20 +302,20 @@ void shower_destroy(Shower *shower) {
 
 /* Carga los datos de las lluvias en el array */
 Status shower_load(Shower *shower) {
-    if(!shower) return ERROR;
+    if(!shower) return ERR;
 
     return shower_load_array(shower);
 }
 
 /* Actualiza la información de la próxima lluvia */
 Status shower_update(Shower *shower, struct tm now) {
-    if(!shower) return ERROR;
+    if(!shower) return ERR;
     return shower_find_next(shower, now);
 }
 
 Status shower_update_visibility(Shower *shower, Phases moon_phase) {
-    if(!shower) return ERROR;
-    if(moon_phase == UNKNOWN_PHASE) return ERROR;
+    if(!shower) return ERR;
+    if(moon_phase == UNKNOWN_PHASE) return ERR;
 
     shower->visible = shower_is_visible(shower->intensity, moon_phase);
     return OK;
@@ -306,8 +341,8 @@ time_t shower_get_event_time(Shower *shower) {
 Status shower_next(Shower *shower, struct tm now) {
     ShowerArray *s = NULL;
 
-    if(!shower) return ERROR;
-    if(shower->next_index + 1 >= shower->num_showers) return ERROR;
+    if(!shower) return ERR;
+    if(shower->next_index + 1 >= shower->num_showers) return ERR;
 
     shower->next_index++;
 
@@ -329,8 +364,8 @@ Status shower_prev(Shower *shower, struct tm now) {
     int i = 0;
     int days = -1;
 
-    if(!shower) return ERROR;
-    if(shower->next_index - 1 < 0) return ERROR; /* Ya estamos en la primera */
+    if(!shower) return ERR;
+    if(shower->next_index - 1 < 0) return ERR; /* Ya estamos en la primera */
 
     for(i = shower->next_index - 1; i >= 0; i--) {
         days = days_between(&now, shower->showers[i].day, shower->showers[i].month, shower->showers[i].year);
@@ -349,7 +384,7 @@ Status shower_prev(Shower *shower, struct tm now) {
         return OK;
     }
 
-    return ERROR; /* No hay lluvia anterior que sirva */
+    return ERR; /* No hay lluvia anterior que sirva */
 }
 
 /* GETTERS */

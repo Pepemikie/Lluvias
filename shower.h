@@ -11,6 +11,10 @@
 #ifndef SHOWER_H
 #define SHOWER_H
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 #include <stdio.h>
 #include <time.h>
 
@@ -37,7 +41,7 @@ void shower_destroy(Shower *shower);
  * @brief Carga los datos de las lluvias en el array
  * 
  * @param shower puntero a la estructura Shower
- * @return OK si sale bien, ERROR si algo sale mal 
+ * @return OK si sale bien, ERR si algo sale mal 
  */
 Status shower_load(Shower *shower);
 
@@ -46,7 +50,7 @@ Status shower_load(Shower *shower);
  * 
  * @param shower puntero a la estructura Shower 
  * @param now estructura tm, de la libreria time
- * @return OK si sale bien, ERROR si algo sale mal 
+ * @return OK si sale bien, ERR si algo sale mal 
  */
 Status shower_update(Shower *shower, struct tm now);
 
@@ -55,7 +59,7 @@ Status shower_update(Shower *shower, struct tm now);
  * 
  * @param shower puntero a la estructura Shower
  * @param moon_phase la fase lunar
- * @return OK si sale bien, ERROR si algo sale mal  
+ * @return OK si sale bien, ERR si algo sale mal  
  */
 Status shower_update_visibility(Shower *shower, Phases moon_phase);
 
@@ -128,4 +132,9 @@ int shower_get_next_index(Shower *shower);
  */
 void shower_print(Shower *shower);
 #endif
+
+#ifdef __cplusplus
+}
+#endif
+
 #endif /* SHOWER_H */

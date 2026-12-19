@@ -11,6 +11,10 @@
 #ifndef CLOCK_H
 #define CLOCK_H
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 #include "types.h"
 #include <time.h>
 
@@ -28,5 +32,9 @@ time_t clock_now();
  * @return struct tm con la hora local
  */
 struct tm clock_get_local(time_t now);
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif
