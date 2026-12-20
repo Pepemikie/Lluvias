@@ -59,7 +59,7 @@ void lcd_show(const char *l1, const char *l2) {
 
 /* ---- Mostrar menú principal ---- */
 void show_main_menu() {
-    lcd_show("1.Shower 2.Moon", "3.Salir");
+    lcd_show("1.Shower 2.Moon", "3.Exit");
 }
 
 /* ---- Calcular y mostrar shower actual ---- */
@@ -73,6 +73,15 @@ void show_shower() {
 void show_moon() {
     display_get_moon_line1(moon_now, line1);
     display_get_moon_line2(moon_now, line2);
+    lcd_show(line1, line2);
+}
+
+/* ---- Mostrar fecha y hora en el LCD ---- */
+void show_datetime(time_t t) {
+    struct tm d = clock_get_local(t);
+
+    snprintf(line1, MAX_CHAR, "%02d/%02d/%04d", d.tm_mday, d.tm_mon + 1, d.tm_year + 1900);
+    snprintf(line2, MAX_CHAR, "%02d:%02d:%02d", d.tm_hour, d.tm_min, d.tm_sec);
     lcd_show(line1, line2);
 }
 
@@ -156,7 +165,7 @@ void setup() {
     }
 
     // Obtener hora actual
-    now = clock_now();
+    /*now = clock_now();
     if (now == (time_t)-1) {
         moon_destroy(moon);
         moon_destroy(moon_now);
@@ -164,18 +173,18 @@ void setup() {
         lcd_show("ERR: Time", "Now");
         while(1);
     }
-    local_time = clock_get_local(now); /* hace falta modificar esta fncion, da fallos al no conectarse con el procesador*/
+    local_time = clock_get_local(now);*/ /* hace falta modificar esta fncion, da fallos al no conectarse con el procesador*/
     /* no hace falta hacer control de errores porq ya se hace en "now" */
     /* Prueba 1, fecha fija */
-    //struct tm fecha_prueba = {0};
-    //fecha_prueba.tm_year = 2026 - 1900;  // 2026
-    //fecha_prueba.tm_mon  = 7 - 1;        // julio
-    //fecha_prueba.tm_mday = 29;           // día 29
-    //fecha_prueba.tm_hour = 12;
-    //fecha_prueba.tm_isdst = -1;
+    struct tm fecha_prueba = {0};
+    fecha_prueba.tm_year = 2026 - 1900;  // 2026
+    fecha_prueba.tm_mon  = 12 - 1;        // julio
+    fecha_prueba.tm_mday = 21;           // día 29
+    fecha_prueba.tm_hour = 12;
+    fecha_prueba.tm_isdst = -1;
 
-    //now = mktime(&fecha_prueba);
-    //local_time = clock_get_local(now);
+    now = mktime(&fecha_prueba);
+    local_time = clock_get_local(now);
 
     // Calcular luna de hoy
     if (moon_update(moon_now, now) == ERR) {
@@ -184,6 +193,15 @@ void setup() {
         shower_destroy(shower);
         lcd_show("ERR: Calc", "Moon_update");
         while(1);
+    }
+
+    // Mostrar fecha y hora 3 segundos (o hasta pulsar un botón)
+    show_datetime(now);
+    unsigned long start = millis();
+    while(millis() - start < 3000) {
+        if(button_pressed(BTN1) || button_pressed(BTN2) || button_pressed(BTN3)) {
+            break;
+        }
     }
 
     // Mostrar menú principal
@@ -243,6 +261,12 @@ void loop() {
             break;
 
         case MENU_MOON:
+            if(button_pressed(BTN3) == true) {
+                state = MENU_MAIN;
+                show_main_menu();
+            }
+            break;
+            /*
             // BTN1 -> días hasta luna nueva
             if(button_pressed(BTN1) == true) {
                 snprintf(line1, MAX_CHAR, "New Moon");
@@ -260,6 +284,6 @@ void loop() {
                 state = MENU_MAIN;
                 show_main_menu();
             }
-            break;
+            break;*/
     }
 }

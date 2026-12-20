@@ -77,6 +77,7 @@ static void secs_to_tm(time_t t, struct tm *out) {
 
     out->tm_year  = (int)(y - 1900);
     out->tm_mon   = (int)m - 1;
+    
     out->tm_mday  = (int)d;
     out->tm_yday  = cum[m - 1] + (int)d - 1 + ((leap && m > 2) ? 1 : 0);
     out->tm_isdst = 0;
@@ -90,10 +91,8 @@ struct tm clock_get_local(time_t now) {
     return resultado;
 }
 
-#include <time.h>
-#include "clock.h"
 
-/* Obtiene la hora actual en formato time_t */
+/*
 time_t clock_now(void) {
     time_t now = time(NULL);
     if (now == (time_t)-1) {
@@ -102,16 +101,15 @@ time_t clock_now(void) {
     return now;
 }
 
-/* Convierte una hora en formato time_t a hora local */
 struct tm clock_get_local(time_t now) {
-    struct tm resultado = {0}; // Inicializa todos los campos a 0 por seguridad
+    struct tm resultado = {0};
 
     if (now != (time_t)-1) {
         localtime_r(&now, &resultado);
     }
     
     return resultado;
-}
+}*/
 
 
 

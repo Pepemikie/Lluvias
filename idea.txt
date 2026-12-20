@@ -1,0 +1,243 @@
+=====================================================================
+ATHMOSPHERE - PLAN DE DESARROLLO A FUTURO
+Autor: José Miguel Romero Oubiña
+Fecha del documento: 20/12/2026
+Estado: prototipo en Arduino UNO Q (fase de pruebas)
+=====================================================================
+ 
+ 
+1. QUÉ ES EL PROYECTO
+---------------------------------------------------------------------
+Dispositivo de bolsillo (tamaño aproximado de un Flipper Zero) que
+muestra:
+  - La fase de la luna, y los días hasta luna nueva y luna llena.
+  - La próxima lluvia de estrellas, los días que faltan, la hora del
+    pico y si merece la pena salir a verla según la luna.
+ 
+Pantalla de 2 líneas x 16 caracteres y 3 botones (siguiente, anterior,
+volver/salir).
+ 
+ 
+2. ESTADO ACTUAL (PROTOTIPO)
+---------------------------------------------------------------------
+Plataforma: Arduino UNO Q (dos procesadores en una placa).
+  - MCU (STM32U585, Zephyr): ejecuta el sketch de Arduino IDE.
+  - MPU (Qualcomm, Linux): ejecuta Python y tiene sistema de ficheros.
+ 
+Código en C separado en módulos:
+  - moon.c / moon.h       Cálculo de fase, ciclo y días de la luna.
+  - shower.c / shower.h   Lluvias de estrellas y su visibilidad.
+  - clock.c / clock.h     Conversión de fechas (sin libc de tiempo).
+  - display.c / display.h Texto para las dos líneas del LCD.
+  - types.h               Tipos comunes (Bool, Status, enums).
+  - Athmosphere.ino       Menú, botones, LCD y arranque.
+ 
+Lo aprendido hasta ahora:
+  - El MCU NO tiene sistema de ficheros: fopen, fgets y fclose no
+    enlazan. Los ficheros solo se pueden leer desde el MPU (Linux).
+  - El MCU NO tiene reloj: time(NULL) no da la hora real.
+  - La libc de este toolchain no enlaza mktime, localtime_r, gmtime_r
+    ni difftime. Se sustituyeron por funciones propias:
+      * clock_make_time()  (fecha -> segundos desde 1970)
+      * secs_to_tm()       (segundos -> struct tm)
+      * TIME_DIFF()        (macro que sustituye a difftime)
+  - Usar el core Zephyr 0.56.0. El core 1.1.0 dio un error de enlace
+    (__real_gettimeofday) que no es de nuestro código.
+  - Los datos temporales están en un array (SHOWER_DATA) dentro de
+    shower.c hasta que funcione la lectura del fichero.
+ 
+ 
+3. PRÓXIMOS PASOS EN EL PROTOTIPO (UNO Q)
+---------------------------------------------------------------------
+Objetivo: validar toda la lógica antes de diseñar hardware propio.
+ 
+3.1 Bridge y lectura de fichero
+  - Poner shower.dat en el lado Linux (junto a main.py de App Lab).
+  - Python lee el fichero y lo ofrece por Bridge:
+      shower_count() y shower_line(i).
+  - El sketch pide las líneas y las pasa a shower_add_line(), una por
+    una. shower.c no debe saber de dónde vienen los datos.
+  - Reintentar en el arranque: Linux tarda 30-60 s en estar listo.
+  - NOTA: los nombres exactos de la API de Bridge (Bridge.call,
+    Bridge.provide, imports de Python) hay que contrastarlos con los
+    ejemplos oficiales de Arduino_RouterBridge y App Lab.
+ 
+3.2 Hora real desde el MPU
+  - Python ofrece get_time() con la hora local de Linux.
+  - El sketch la pide al arrancar y guarda base_time + millis().
+  - Plan B si el MPU no responde: hora de compilación.
+ 
+3.3 Pruebas en PC (sin placa)
+  - Crear un main.c de prueba compilado con gcc normal.
+  - Simular la hora y el fichero con funciones falsas.
+  - Comprobar: fases de la luna contra un calendario lunar real,
+    días hasta cada lluvia, textos de pantalla (máx. 16 caracteres).
+ 
+3.4 Correcciones pendientes del código
+  - shower_print: la condición de "visible" está invertida (DEBUG).
+  - Mostrar en pantalla si la lluvia es visible o no.
+  - shower_prev no filtra por visibilidad (el comentario dice que sí).
+  - Unificar idioma en display.c (mezcla inglés y español).
+  - Eliminar código sin uso (SHOWER_FILE, clock_now).
+  - Validar rangos en shower_add_line (día 1-31, mes 1-12, hora 0-23).
+  - Datos hasta 2030: ampliar o calcular las fechas por fórmula.
+ 
+ 
+4. ARQUITECTURA PARA EL PRODUCTO
+---------------------------------------------------------------------
+En el producto final desaparece el UNO Q: no hay Linux ni Bridge.
+La idea es aislar lo que depende de la plataforma en pocas funciones:
+ 
+  Núcleo portable (se reutiliza tal cual):
+    moon.c, shower.c, display.c, clock.c, types.h
+ 
+  Capa de plataforma (cambia según el hardware):
+    get_time()          Prototipo: Bridge/Python.   Producto: RTC.
+    get_shower_line(i)  Prototipo: Bridge/Python.   Producto: flash
+                        interna o fichero FAT por USB.
+    lcd_show()          Pantalla.
+    boton_pulsado()     Botones.
+ 
+Regla: no usar fopen, mktime, localtime_r ni time() en el núcleo.
+ 
+ 
+5. HARDWARE DEL PRODUCTO (BORRADOR)
+---------------------------------------------------------------------
+Chip candidato:
+  - RP2040: USB nativo, barato, fácil. Opción principal.
+  - ESP32-S3: USB nativo y además BLE/WiFi (hora automática).
+  - STM32 de gama baja: alternativa si se quiere seguir en familia
+    STM32. El U585 del UNO Q es potente y caro para esto.
+ 
+Componentes:
+  - Pantalla pequeña (LCD 16x2 o OLED), 3-4 botones.
+  - RTC externo (DS3231 o PCF8523) o RTC interno + cristal 32,768 kHz.
+  - Batería LiPo (unos 500 mAh) con circuito de carga y protección.
+  - Pila de respaldo CR2032 NO recargable, con diodo, para el RTC.
+    (Alternativa: supercondensador.)
+  - NUNCA cargar una CR2032. Si se quiere pila recargable existe la
+    LIR2032 (3,6 V, unos 40 mAh), pero necesita cargador adecuado.
+  - Conector USB-C para datos y carga.
+ 
+Alimentación: decisión pendiente (ver punto 8).
+Recomendación actual: LiPo + RTC + CR2032 de respaldo, porque el uso
+típico es de noche y al aire libre, sin móvil conectado.
+ 
+ 
+6. HORA EN EL PRODUCTO
+---------------------------------------------------------------------
+  - El RTC mantiene la hora mientras tenga alimentación (LiPo o
+    pila de respaldo). Consume microamperios.
+  - Si pierde toda la alimentación, la hora se pierde.
+  - Al arrancar, el firmware debe comprobar que la hora es válida:
+      * flag del RTC (en el DS3231 es el bit OSF), o
+      * año absurdo (por ejemplo, anterior a 2026).
+  - Si no es válida: mostrar "Ajustar hora" y no mostrar datos
+    dependientes de la fecha como si fueran correctos.
+  - Formas de ajustar la hora:
+      * Al conectar por USB al móvil/PC, que envía la hora actual.
+      * A mano con los botones.
+      * Opcional: BLE, WiFi (NTP) o GPS.
+ 
+ 
+7. DATOS Y ACTUALIZACIÓN POR USB
+---------------------------------------------------------------------
+Idea original: el usuario toma un .txt, lo pasa por una IA para que
+lo rellene con datos y lo vuelve a copiar al dispositivo por USB.
+ 
+Riesgo: la IA puede inventar o equivocar fechas y horas de pico, y el
+dispositivo se fiaría de ellas sin saberlo.
+ 
+Mitigaciones (hay que elegir una o combinarlas):
+  A) Calcular en el firmware: las lluvias caen casi siempre en las
+     mismas fechas cada año. Una tabla de unas 12 lluvias (nombre,
+     intensidad, día, mes, hora de pico) más el año actual evita
+     depender del fichero. Solo la luna cambia y ya se calcula.
+  B) Validar el fichero en el dispositivo: rechazar líneas mal
+     formadas, fechas imposibles o intensidades absurdas, y mostrar
+     "datos inválidos".
+  C) Mantener una tabla interna por defecto como respaldo si el
+     fichero falla.
+ 
+Formato actual de cada línea:
+  Nombre#intensidad#día#mes#año#hora_pico
+  Ejemplo: Perseidas#100#13#08#2026#03
+ 
+Cómo entra el fichero:
+  - Como pendrive (USB Mass Storage): arrastrar shower.dat. Cómodo.
+    Requiere sistema FAT en el dispositivo; RP2040 y ESP32-S3 lo
+    soportan con USB nativo. En iPhone es más limitado.
+  - Como puerto serie: una web (WebSerial) o app envía los datos y
+    la hora a la vez. WebSerial solo funciona en Chrome (PC/Android).
+ 
+Los acentos no se ven bien en el LCD HD44780: escribir los nombres
+sin tilde (Geminidas, Liridas, Cuadrantidas...).
+ 
+ 
+8. DECISIONES PENDIENTES
+---------------------------------------------------------------------
+  [ ] Alimentación: solo USB/móvil, LiPo, o pila.
+  [ ] Chip: RP2040, ESP32-S3 u otro.
+  [ ] Pantalla: LCD 16x2 o OLED.
+  [ ] Datos: tabla interna, fichero por USB, o ambos.
+  [ ] Entrada del fichero: pendrive o puerto serie.
+  [ ] Hora: RTC con botones/USB, o también BLE/WiFi.
+  [ ] Idioma de la interfaz (hoy mezcla español e inglés).
+ 
+ 
+9. HOJA DE RUTA
+---------------------------------------------------------------------
+Fase 1 - Prototipo UNO Q (ahora)
+  - Bridge funcionando: leer shower.dat y pedir la hora al MPU.
+  - Corregir los puntos del apartado 3.4.
+  - Pruebas de la lógica en PC con gcc.
+ 
+Fase 2 - Prototipo en protoboard con el chip elegido
+  - Portar el núcleo C (apenas debería cambiar).
+  - Implementar la capa de plataforma: RTC, pantalla, botones, USB.
+  - Probar la carga del fichero y el ajuste de hora.
+ 
+Fase 3 - PCB propia
+  - Diseño en KiCad: chip, pantalla, botones, RTC, carga de batería,
+    conector USB-C y conector de programación.
+ 
+Fase 4 - Firmware definitivo
+  - Botones por interrupción y bajo consumo si va con batería.
+  - Validación de hora y de datos al arrancar.
+  - Mecanismo de actualización de datos (y de firmware si procede).
+ 
+Fase 5 - Carcasa y pruebas de uso real
+  - Pruebas de noche, al aire libre, con distintas temperaturas.
+ 
+Fase 6 - Producto
+  - Marcado CE y RoHS para vender en la UE.
+  - Si hay radio (WiFi/BLE): usar un módulo ya certificado.
+  - Baterías de litio: revisar normativa de transporte.
+  - Revisar licencias de las librerías usadas (LiquidCrystal, core
+    de Arduino, Zephyr...) antes de distribuir firmware comercial.
+ 
+ 
+10. RIESGOS CONOCIDOS
+---------------------------------------------------------------------
+  - Dependencia de Bridge/App Lab solo en el prototipo; el producto
+    no podrá usarlos.
+  - Datos erróneos si vienen de una IA sin validar.
+  - Hora incorrecta tras perder toda la alimentación.
+  - Datos que caducan (el array actual termina en 2030).
+  - Actualizaciones automáticas del core de Arduino que rompen la
+    compilación (fijar la versión 0.56.0 mientras se prototipa).
+  - Certificación y baterías: más trabajo del que parece.
+ 
+ 
+11. NOTAS
+---------------------------------------------------------------------
+  - Hay que tener las llaves y los comentarios /* */ bien cerrados al
+    editar shower.c; ya dio errores por una llave perdida.
+  - OneDrive puede restaurar versiones antiguas de los ficheros:
+    comprobar que se compila la versión correcta.
+  - Si se cambia el core o el toolchain, borrar la caché de
+    compilación (carpetas "cores" y "sketches" en
+    AppData\Local\arduino).
+ 
+=====================================================================
+ 
